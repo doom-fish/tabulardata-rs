@@ -18,7 +18,10 @@ fn dataframe_core_methods_work() -> Result<(), Box<dyn std::error::Error>> {
         vec!["city".to_string()]
     );
     frame.remove_alias("location")?;
-    assert!(frame.column_names_for_alias("location")?.is_empty());
+    assert_eq!(
+        frame.column_names_for_alias("location")?,
+        [] as [std::string::String; 0]
+    );
 
     frame.rename_column("city", "location")?;
     assert!(frame.column_names()?.contains(&"location".to_string()));
@@ -39,7 +42,7 @@ fn dataframe_core_methods_work() -> Result<(), Box<dyn std::error::Error>> {
             .with_maximum_row_count(2)
             .with_includes_column_types(false),
     )?;
-    assert!(!formatted.is_empty());
+    assert_ne!(formatted, "");
 
     let (left, right) = frame.random_split(0.5, Some(7))?;
     assert_eq!(left.row_count() + right.row_count(), frame.row_count());

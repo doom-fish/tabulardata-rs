@@ -41,15 +41,35 @@ fn column_name_typos_are_errors_in_every_operation() -> Result<(), TabularDataEr
 
     invalid(frame.joined(&other, "idd", JoinKind::Inner));
     invalid(frame.joined_on(&other, JoinColumns::new("id", "employe_id"), JoinKind::Left));
-    let message = invalid(frame.joined_on(&other, JoinColumns::new("name", "employee_id"), JoinKind::Inner));
+    let message = invalid(frame.joined_on(
+        &other,
+        JoinColumns::new("name", "employee_id"),
+        JoinKind::Inner,
+    ));
     assert!(message.contains("same type"), "{message}");
 
     invalid(frame.group_by(&["tema"]).counts(None));
     invalid(frame.group_by(&["team", "team"]).counts(None));
-    invalid(frame.group_by(&["team"]).sums("scroe", GroupValueType::Double, None));
-    invalid(frame.group_by(&["team"]).means("scroe", GroupValueType::Double, None));
-    invalid(frame.group_by(&["team"]).group(&[AnyValue::from("compiler"), AnyValue::from("x")]));
-    invalid(frame.group_by_time("joined_att", TimeUnit::Day).counts(None));
+    invalid(
+        frame
+            .group_by(&["team"])
+            .sums("scroe", GroupValueType::Double, None),
+    );
+    invalid(
+        frame
+            .group_by(&["team"])
+            .means("scroe", GroupValueType::Double, None),
+    );
+    invalid(
+        frame
+            .group_by(&["team"])
+            .group(&[AnyValue::from("compiler"), AnyValue::from("x")]),
+    );
+    invalid(
+        frame
+            .group_by_time("joined_att", TimeUnit::Day)
+            .counts(None),
+    );
     invalid(frame.stratified_split(&["tema"], 0.5, Some(1)));
 
     let mut encoded = frame.try_clone()?;
@@ -58,9 +78,10 @@ fn column_name_typos_are_errors_in_every_operation() -> Result<(), TabularDataEr
     invalid(encoded.encode_column("id", ColumnElementType::String, ColumnCodec::Json));
 
     assert_eq!(frame.row_count(), 4);
-    assert_eq!(common::names(&frame.sorted_by(&[SortKey::ascending("name")])?)?, [
-        "Ada", "Barbara", "Grace", "Linus"
-    ]);
+    assert_eq!(
+        common::names(&frame.sorted_by(&[SortKey::ascending("name")])?)?,
+        ["Ada", "Barbara", "Grace", "Linus"]
+    );
     Ok(())
 }
 
@@ -82,12 +103,37 @@ fn appended_rows_are_checked_against_column_types() -> Result<(), TabularDataErr
 
     frame.append_row(&AnyRow::new().with_value("id", 2.0))?;
     frame.append_row(&AnyRow::new().with_value("name", "Linus"))?;
-    frame.insert_row(0, &AnyRow::new().with_value("id", 0_i64).with_value("name", "Zero"))?;
-    frame.replace_row(1, &AnyRow::new().with_value("id", 10_i64).with_value("name", "Ada Lovelace"))?;
+    frame.insert_row(
+        0,
+        &AnyRow::new()
+            .with_value("id", 0_i64)
+            .with_value("name", "Zero"),
+    )?;
+    frame.replace_row(
+        1,
+        &AnyRow::new()
+            .with_value("id", 10_i64)
+            .with_value("name", "Ada Lovelace"),
+    )?;
     assert_eq!(frame.row_count(), 4);
-    let ids: Vec<AnyValue> = frame.rows()?.iter().map(|row| row.get("id").cloned().unwrap_or_default()).collect();
-    assert_eq!(ids, [AnyValue::Int(0), AnyValue::Int(10), AnyValue::Int(2), AnyValue::Null]);
-    assert_eq!(frame.row(1)?.get("name"), Some(&AnyValue::from("Ada Lovelace")));
+    let ids: Vec<AnyValue> = frame
+        .rows()?
+        .iter()
+        .map(|row| row.get("id").cloned().unwrap_or_default())
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            AnyValue::Int(0),
+            AnyValue::Int(10),
+            AnyValue::Int(2),
+            AnyValue::Null
+        ]
+    );
+    assert_eq!(
+        frame.row(1)?.get("name"),
+        Some(&AnyValue::from("Ada Lovelace"))
+    );
 
     let mut empty = DataFrame::new()?;
     invalid(empty.append_row(&AnyRow::new().with_value("x", 1_i64)));
@@ -102,11 +148,10 @@ fn from_rows_widens_mixed_numbers_and_rejects_mixed_kinds() -> Result<(), Tabula
         AnyRow::new(),
     ])?;
     assert!(frame.contains_column_of_type("x", "Double")?);
-    assert_eq!(frame.column("x")?.values(), [
-        AnyValue::Double(1.0),
-        AnyValue::Double(1.5),
-        AnyValue::Null
-    ]);
+    assert_eq!(
+        frame.column("x")?.values(),
+        [AnyValue::Double(1.0), AnyValue::Double(1.5), AnyValue::Null]
+    );
 
     let message = invalid(DataFrame::from_rows(&[
         AnyRow::new().with_value("x", 1_i64),
@@ -162,9 +207,18 @@ fn append_rows_of_keeps_float_and_int_columns_intact() -> Result<(), TabularData
 #[test]
 fn group_aggregates_follow_the_column_type() -> Result<(), TabularDataError> {
     let frame = DataFrame::from_rows(&[
-        AnyRow::new().with_value("team", "a").with_value("age", 30_i64).with_value("score", 1.5),
-        AnyRow::new().with_value("team", "a").with_value("age", 40_i64).with_value("score", 2.5),
-        AnyRow::new().with_value("team", "b").with_value("age", 50_i64).with_value("score", 4.0),
+        AnyRow::new()
+            .with_value("team", "a")
+            .with_value("age", 30_i64)
+            .with_value("score", 1.5),
+        AnyRow::new()
+            .with_value("team", "a")
+            .with_value("age", 40_i64)
+            .with_value("score", 2.5),
+        AnyRow::new()
+            .with_value("team", "b")
+            .with_value("age", 50_i64)
+            .with_value("score", 4.0),
     ])?;
     let groups = frame.group_by(&["team"]);
 
@@ -173,9 +227,17 @@ fn group_aggregates_follow_the_column_type() -> Result<(), TabularDataError> {
     let mean_values: Vec<f64> = means
         .rows()?
         .iter()
-        .filter_map(|row| row.values.iter().find(|(name, _)| name.contains("age")).and_then(|(_, value)| value.as_f64()))
+        .filter_map(|row| {
+            row.values
+                .iter()
+                .find(|(name, _)| name.contains("age"))
+                .and_then(|(_, value)| value.as_f64())
+        })
         .collect();
-    assert!(mean_values.contains(&35.0) && mean_values.contains(&50.0), "{mean_values:?}");
+    assert!(
+        mean_values.contains(&35.0) && mean_values.contains(&50.0),
+        "{mean_values:?}"
+    );
 
     groups.quantiles("age", 0.5, None)?;
     groups.means("score", GroupValueType::Double, None)?;
@@ -191,7 +253,9 @@ fn group_aggregates_follow_the_column_type() -> Result<(), TabularDataError> {
     assert!(message.contains("Date"), "{message}");
 
     let by_age = frame.group_by(&["age"]);
-    let group = by_age.group(&[AnyValue::Double(40.0)])?.expect("40.0 should find the Int key 40");
+    let group = by_age
+        .group(&[AnyValue::Double(40.0)])?
+        .expect("40.0 should find the Int key 40");
     assert_eq!(group.row_count(), 1);
     invalid(by_age.group(&[AnyValue::Double(40.5)]));
     Ok(())
@@ -230,7 +294,10 @@ fn json_bytes_are_raw_bytes_and_inputs_accept_any_utf8() -> Result<(), TabularDa
     let options = JSONWritingOptions::new().with_sort_keys(true);
     let bytes = frame.json_bytes(&options)?;
     assert_eq!(bytes.first(), Some(&b'['));
-    assert_eq!(String::from_utf8(bytes.clone()).ok(), Some(frame.json_string(&options)?));
+    assert_eq!(
+        String::from_utf8(bytes.clone()).ok(),
+        Some(frame.json_string(&options)?)
+    );
     let round_trip = DataFrame::from_json_data(&bytes, JSONReadingOptions::new())?;
     assert_eq!(round_trip.shape(), (4, 2));
 
@@ -238,7 +305,10 @@ fn json_bytes_are_raw_bytes_and_inputs_accept_any_utf8() -> Result<(), TabularDa
     if let Ok(parsed) = with_nul {
         assert_eq!(parsed.row_count(), 2);
     }
-    invalid(DataFrame::from_csv_data(b"a\n\xFF\n", CSVReadingOptions::new()));
+    invalid(DataFrame::from_csv_data(
+        b"a\n\xFF\n",
+        CSVReadingOptions::new(),
+    ));
     Ok(())
 }
 
@@ -255,14 +325,18 @@ fn non_utf8_paths_are_rejected() {
 }
 
 #[test]
-fn aliases_resolve_for_reads_but_not_as_alias_targets_or_row_keys() -> Result<(), TabularDataError> {
+fn aliases_resolve_for_reads_but_not_as_alias_targets_or_row_keys() -> Result<(), TabularDataError>
+{
     let mut frame = DataFrame::from_columns(&[Column::ints("id", vec![Some(2), Some(1)])])?;
     frame.add_alias("key", "id")?;
     invalid(frame.add_alias("other", "key"));
-    assert_eq!(frame.sorted_by(&[SortKey::ascending("key")])?.column("id")?.values(), [
-        AnyValue::Int(1),
-        AnyValue::Int(2)
-    ]);
+    assert_eq!(
+        frame
+            .sorted_by(&[SortKey::ascending("key")])?
+            .column("id")?
+            .values(),
+        [AnyValue::Int(1), AnyValue::Int(2)]
+    );
     invalid(frame.append_row(&AnyRow::new().with_value("key", 3_i64)));
     assert_eq!(frame.row_count(), 2);
     Ok(())
@@ -310,7 +384,12 @@ fn edge_split_proportions_non_ascii_csv_options_and_int_sum_overflow_are_errors_
 
 fn quantiles_with_nan() -> Result<DataFrame, TabularDataError> {
     let frame = DataFrame::from_columns(&[
-        Column::strings("k", ["a", "b", "c", "d"].map(|key| Some(key.to_owned())).to_vec()),
+        Column::strings(
+            "k",
+            ["a", "b", "c", "d"]
+                .map(|key| Some(key.to_owned()))
+                .to_vec(),
+        ),
         Column::doubles("v", vec![None, Some(2.0), None, Some(1.0)]),
     ])?;
     frame.group_by(&["k"]).quantiles("v", 0.5, None)
@@ -332,7 +411,8 @@ fn json_output_rejects_values_json_cannot_represent() -> Result<(), TabularDataE
     invalid(quantiles.write_json(&path, &options));
     assert!(!path.exists());
 
-    let mut data = DataFrame::from_columns(&[Column::binary("d", vec![Some("AQ==".into()), None])])?;
+    let mut data =
+        DataFrame::from_columns(&[Column::binary("d", vec![Some("AQ==".into()), None])])?;
     let message = invalid(data.json_bytes(&options));
     assert!(message.contains("Data"), "{message}");
     data.replace_column("d", &Column::binary("d", vec![None, None]))?;
@@ -341,24 +421,62 @@ fn json_output_rejects_values_json_cannot_represent() -> Result<(), TabularDataE
 }
 
 #[test]
-fn ordered_aggregates_reject_result_names_taken_by_grouping_columns() -> Result<(), TabularDataError> {
+fn ordered_aggregates_reject_result_names_taken_by_grouping_columns() -> Result<(), TabularDataError>
+{
     let frame = DataFrame::from_columns(&[
-        Column::strings("count", ["a", "b", "a"].map(|key| Some(key.to_owned())).to_vec()),
-        Column::strings("sum(v)", ["x", "x", "y"].map(|key| Some(key.to_owned())).to_vec()),
-        Column::strings("min(w)", ["p", "q", "q"].map(|key| Some(key.to_owned())).to_vec()),
+        Column::strings(
+            "count",
+            ["a", "b", "a"].map(|key| Some(key.to_owned())).to_vec(),
+        ),
+        Column::strings(
+            "sum(v)",
+            ["x", "x", "y"].map(|key| Some(key.to_owned())).to_vec(),
+        ),
+        Column::strings(
+            "min(w)",
+            ["p", "q", "q"].map(|key| Some(key.to_owned())).to_vec(),
+        ),
         Column::ints("v", vec![Some(1), Some(2), Some(3)]),
         Column::doubles("w", vec![Some(0.5), Some(1.5), Some(2.5)]),
     ])?;
-    let message = invalid(frame.group_by(&["count"]).counts(Some(SortOrder::Ascending)));
+    let message = invalid(
+        frame
+            .group_by(&["count"])
+            .counts(Some(SortOrder::Ascending)),
+    );
     assert!(message.contains("'count'"), "{message}");
-    assert_eq!(frame.group_by(&["count"]).counts(None)?.column_names()?, ["count", "count.1"]);
-    invalid(frame.group_by(&["sum(v)"]).sums("v", GroupValueType::Int, Some(SortOrder::Descending)));
-    invalid(frame.group_by(&["count", "sum(v)"]).sums("v", GroupValueType::Int, Some(SortOrder::Ascending)));
-    frame.group_by(&["sum(v)"]).sums("v", GroupValueType::Int, None)?;
-    invalid(frame.group_by(&["min(w)"]).minimums("w", GroupValueType::Double, Some(SortOrder::Ascending)));
-    frame.group_by(&["min(w)"]).maximums("w", GroupValueType::Double, Some(SortOrder::Ascending))?;
+    assert_eq!(
+        frame.group_by(&["count"]).counts(None)?.column_names()?,
+        ["count", "count.1"]
+    );
+    invalid(frame.group_by(&["sum(v)"]).sums(
+        "v",
+        GroupValueType::Int,
+        Some(SortOrder::Descending),
+    ));
+    invalid(frame.group_by(&["count", "sum(v)"]).sums(
+        "v",
+        GroupValueType::Int,
+        Some(SortOrder::Ascending),
+    ));
+    frame
+        .group_by(&["sum(v)"])
+        .sums("v", GroupValueType::Int, None)?;
+    invalid(frame.group_by(&["min(w)"]).minimums(
+        "w",
+        GroupValueType::Double,
+        Some(SortOrder::Ascending),
+    ));
+    frame.group_by(&["min(w)"]).maximums(
+        "w",
+        GroupValueType::Double,
+        Some(SortOrder::Ascending),
+    )?;
 
-    let ordered = frame.group_by(&["count"]).sums("v", GroupValueType::Int, Some(SortOrder::Descending))?;
+    let ordered =
+        frame
+            .group_by(&["count"])
+            .sums("v", GroupValueType::Int, Some(SortOrder::Descending))?;
     let sums: Vec<AnyValue> = ordered.column("sum(v)")?.values();
     assert_eq!(sums, [AnyValue::Int(4), AnyValue::Int(2)]);
     Ok(())
@@ -368,10 +486,30 @@ fn ordered_aggregates_reject_result_names_taken_by_grouping_columns() -> Result<
 fn nan_values_fail_ordered_comparisons_and_sort_after_numbers() -> Result<(), TabularDataError> {
     let quantiles = quantiles_with_nan()?;
     assert_eq!(quantiles.row_count(), 4);
-    assert_eq!(quantiles.filtered(&Filter::gt("quantile(v)", 0.0))?.row_count(), 2);
-    assert_eq!(quantiles.filtered(&Filter::gte("quantile(v)", 0.0))?.row_count(), 2);
-    assert_eq!(quantiles.filtered(&Filter::lt("quantile(v)", 10.0))?.row_count(), 2);
-    assert_eq!(quantiles.filtered(&Filter::ne("quantile(v)", 1.0))?.row_count(), 3);
+    assert_eq!(
+        quantiles
+            .filtered(&Filter::gt("quantile(v)", 0.0))?
+            .row_count(),
+        2
+    );
+    assert_eq!(
+        quantiles
+            .filtered(&Filter::gte("quantile(v)", 0.0))?
+            .row_count(),
+        2
+    );
+    assert_eq!(
+        quantiles
+            .filtered(&Filter::lt("quantile(v)", 10.0))?
+            .row_count(),
+        2
+    );
+    assert_eq!(
+        quantiles
+            .filtered(&Filter::ne("quantile(v)", 1.0))?
+            .row_count(),
+        3
+    );
 
     let ascending = quantiles.sorted_by(&[SortKey::ascending("quantile(v)")])?;
     let keys = ascending.column("k")?.values();
@@ -380,7 +518,10 @@ fn nan_values_fail_ordered_comparisons_and_sort_after_numbers() -> Result<(), Ta
     let keys = descending.column("k")?.values();
     assert_eq!(keys[2..], [AnyValue::from("b"), AnyValue::from("d")]);
     assert_eq!(
-        descending.slice_rows(0..2)?.filtered(&Filter::lt("quantile(v)", f64::MAX))?.row_count(),
+        descending
+            .slice_rows(0..2)?
+            .filtered(&Filter::lt("quantile(v)", f64::MAX))?
+            .row_count(),
         0
     );
     Ok(())
@@ -407,7 +548,7 @@ fn huge_and_reversed_ranges_clamp_instead_of_failing() -> Result<(), TabularData
     );
     assert!(slice.range(2..1).is_empty());
     assert_eq!(slice.range(0..3).indices, [7]);
-    assert!(slice.range(1..3).indices.is_empty());
+    assert_eq!(slice.range(1..3).indices, [] as [usize; 0]);
     let distinct = slice.distinct();
     assert_eq!(distinct.values, [AnyValue::Int(1), AnyValue::Int(2)]);
     assert_eq!(distinct.indices, [7]);
@@ -434,22 +575,37 @@ fn non_finite_doubles_cross_the_bridge_in_both_directions() -> Result<(), Tabula
     let quantiles = quantiles_with_nan()?;
     assert_eq!(nan_count(&quantiles.column("quantile(v)")?.values()), 2);
     assert_eq!(nan_count(&quantiles.any_column("quantile(v)")?.values), 2);
-    assert_eq!(nan_count(&quantiles.column_slice("quantile(v)", 0..4)?.values), 2);
+    assert_eq!(
+        nan_count(&quantiles.column_slice("quantile(v)", 0..4)?.values),
+        2
+    );
     let rows_json = serde_json::to_string(&quantiles.rows_json()?).unwrap_or_default();
     assert_eq!(rows_json.matches("\"NaN\"").count(), 2, "{rows_json}");
 
-    let values = vec![Some(f64::NAN), Some(f64::INFINITY), Some(f64::NEG_INFINITY), Some(1.5), None];
+    let values = vec![
+        Some(f64::NAN),
+        Some(f64::INFINITY),
+        Some(f64::NEG_INFINITY),
+        Some(1.5),
+        None,
+    ];
     let frame = DataFrame::from_columns(&[Column::doubles("x", values)])?;
     let read = frame.column("x")?.values();
     assert!(matches!(read[0], AnyValue::Double(number) if number.is_nan()));
-    assert_eq!(read[1..], [
-        AnyValue::Double(f64::INFINITY),
-        AnyValue::Double(f64::NEG_INFINITY),
-        AnyValue::Double(1.5),
-        AnyValue::Null
-    ]);
+    assert_eq!(
+        read[1..],
+        [
+            AnyValue::Double(f64::INFINITY),
+            AnyValue::Double(f64::NEG_INFINITY),
+            AnyValue::Double(1.5),
+            AnyValue::Null
+        ]
+    );
     assert_eq!(frame.filtered(&Filter::eq("x", f64::NAN))?.row_count(), 0);
-    assert_eq!(frame.filtered(&Filter::eq("x", f64::INFINITY))?.row_count(), 1);
+    assert_eq!(
+        frame.filtered(&Filter::eq("x", f64::INFINITY))?.row_count(),
+        1
+    );
     assert_eq!(frame.filtered(&Filter::gt("x", 1.0))?.row_count(), 2);
 
     let mut rows = DataFrame::from_rows(&[AnyRow::new().with_value("x", f64::NAN)])?;
@@ -472,7 +628,10 @@ fn int32_and_float_columns_round_trip_as_typed_columns() -> Result<(), TabularDa
     assert_eq!(frame.column("weight")?, weight);
     assert_eq!(frame.any_column("small")?.to_column()?, small);
     assert_eq!(frame.any_column("weight")?.to_column()?, weight);
-    assert_eq!(frame.column_slice("weight", 0..2)?.to_column()?.type_name(), "Float");
+    assert_eq!(
+        frame.column_slice("weight", 0..2)?.to_column()?.type_name(),
+        "Float"
+    );
 
     let csv = DataFrame::from_csv_data(
         b"w\n1.25\n",
@@ -480,12 +639,23 @@ fn int32_and_float_columns_round_trip_as_typed_columns() -> Result<(), TabularDa
     )?;
     assert_eq!(csv.column("w")?, Column::floats("w", vec![Some(1.25)]));
 
-    let message = invalid(Column::from_any_values("x", "Int32", &[AnyValue::Int(1 << 40)]));
+    let message = invalid(Column::from_any_values(
+        "x",
+        "Int32",
+        &[AnyValue::Int(1 << 40)],
+    ));
     assert!(message.contains("Int32"), "{message}");
-    invalid(Column::from_any_values("x", "Float", &[AnyValue::from("1.5")]));
+    invalid(Column::from_any_values(
+        "x",
+        "Float",
+        &[AnyValue::from("1.5")],
+    ));
     assert_eq!(Column::with_capacity("x", "Int32", 0)?.type_name(), "Int32");
     assert_eq!(Column::with_capacity("x", "Float", 0)?.type_name(), "Float");
-    assert_eq!(Column::with_capacity("x", "String", 0)?.type_name(), "String");
+    assert_eq!(
+        Column::with_capacity("x", "String", 0)?.type_name(),
+        "String"
+    );
     let message = invalid(Column::with_capacity("x", "Array<Optional<Any>>", 0));
     assert!(message.contains("unsupported"), "{message}");
     invalid(ColumnPrototype::new("x", "Int8").make_column(0));

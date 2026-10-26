@@ -198,7 +198,10 @@ fn remove_column_returns_columns_of_every_type() -> Result<(), TabularDataError>
     let removed = frame.remove_column("small")?;
     assert_eq!(removed.type_name, "Int32");
     assert_eq!(&removed, &columns[3]);
-    assert!(frame.column_names_for_alias("small")?.is_empty());
+    assert_eq!(
+        frame.column_names_for_alias("small")?,
+        [] as [std::string::String; 0]
+    );
     assert_eq!(frame.index_of_column("small")?, None);
     assert_alias(&frame, "tag_list", "tags")?;
     assert_alias(&frame, "weight", "float")?;
@@ -523,7 +526,10 @@ fn renames_go_through_the_real_name_and_alias_names_stay_reserved() -> Result<()
     frame.rename_column("mass", "weight")?;
     expected[4].0 = "weight".into();
     assert_eq!(schema(&frame)?, expected);
-    assert!(frame.column_names_for_alias("weight")?.is_empty());
+    assert_eq!(
+        frame.column_names_for_alias("weight")?,
+        [] as [std::string::String; 0]
+    );
 
     frame.replace_column(
         "int32",

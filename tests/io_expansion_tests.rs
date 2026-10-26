@@ -13,7 +13,7 @@ fn csv_data_and_sframe_helpers_work() -> Result<(), Box<dyn std::error::Error>> 
     let json_error = JSONReadingError::from_error(
         &DataFrame::from_json_string("{", JSONReadingOptions::new()).unwrap_err(),
     );
-    assert!(!json_error.message.is_empty());
+    assert_ne!(json_error.message, "");
 
     let sframe_dir = common::test_output_dir().join("empty.sframe");
     fs::create_dir_all(&sframe_dir)?;

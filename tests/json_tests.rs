@@ -21,7 +21,7 @@ fn json_readers_and_writers_round_trip_frames() -> Result<(), Box<dyn std::error
 
     match frame.json_bytes(&write_options) {
         Ok(json_bytes) => {
-            assert!(!json_bytes.is_empty());
+            assert_ne!(json_bytes, [] as [u8; 0]);
             let path = common::test_output_dir().join("frame.json");
             frame.write_json(&path, &write_options)?;
             assert_eq!(fs::read(&path)?, json_bytes);
