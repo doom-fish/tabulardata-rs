@@ -4,7 +4,7 @@ version = 3
 
 [[package]]
 name = "apple-cf"
-version = "0.11.0"
+version = "0.11.4"
 dependencies = [
  "doom-fish-utils",
 ]
@@ -153,7 +153,7 @@ dependencies = [
 
 [[package]]
 name = "tabulardata-rs"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "apple-cf",
  "libc",
